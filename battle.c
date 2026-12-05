@@ -66,7 +66,122 @@ static int readNumbers(const char *prompt, int count, int *a,int *b){
             */
             int c;
             while((c = getchar()) != '\n' && c != EOF){}
+        }else{
+            char x,y;
+            if(count == 1 && sscanf(line, " %c %c", &x, &extra) == 1 && x >= '0' && x <= '9'){
+                *a = x - '0';
+                return 1;                   
+            }
+            char gap;
+            if(count == 2 && sscanf(line, "%c%c %c %c", &x, &gap, &y, &extra) == 3 &&
+                (gap == ' ' || gap == '\t') && x >= '0' && x <= '9' && y >= '0' && y <= '9'){
+                *a = x - '0';
+                *b = y - '0';
+                return 1;
+            }
+        }
+        puts("Hatalı giriş, tekrar deneyin.");
+    }
+}
+
+/*
+Bugün biraz daha battle kısmıyla alakalı kısımları yazacağım, tekrardan bu kısımları yazmak için biraz daha planlama yapmam lazım, çünkü bu kısımlar çok fazla değişken içeriyor ve çok fazla fonksiyon çağırıyor.
+*/
+ 
+static int menu(int max, int *val){
+    do{
+        if(!readNumbers("Seçiminizi yapın: ", 1, val, NULL)){
+            return 0;
+        }
+        if(*val >= 1 && *val <= max){
+            return 1;
+        }
+        printf("Lütfen 1-%d arasında bir sayı girin.\n", max);
+    } while(1);
+}
+
+static int chooseDetails(const Player *p, const Player *p2, Choice *choice){
+    printf("\n%s - %s\n", p->name, active(p)->name);
+    if(choice->action == Attack){
+        for(int i=0; i< MOVE_SLOTS;  ++i){
+            const Move *m = &active(p) -> moves[i];
+            printf("%d - %s (%s, guc %0.f, menzil %d)\n", i + 1, m->name, m->type.name, m->power, m->range);
+        }
+        return menu(MOVE_SLOTS, &choice->selection);
+    }
+    if(choice->action == Switch){
+        for(int i=0; i<TEAM_SIZE; ++i){
+            const Pokemon *pkmn = &p->Pokemons[i];
+            if(pkmn->currentHP > 0){
+                printf("%d - %s (%d/%d HP)%s\n", i + 1, pkmn->name, pkmn->currentHP, pkmn->maxHP, i + 1 == p->currentIndex ? " [aktif]" : "");
+            }
+        }
+        do
+        {
+            if(!menu(TEAM_SIZE, &choice->selection)){
+                return 0;
+            }
+            if(p->Pokemons[choice->selection -1].currentHP > 0){
+                return 1;
+            }
+            puts("Seçtiğiniz pokemonun canı bitmiş, başka bir pokemon seçin.");
+        } while (1);
+    }
+    do
+    {
+        if(!readNumbers("Hedef x y: ", 2, &choice->target.x, &choice->target.y)){
+            return 0;
+        }
+        int length = calculateDistance(p->position, choice->target);
+        if(length >= 1 && length <= 3 && calculateDistance(other->position, choice->target) != 0){
+            return 1;
+        }
+        puts("Hedef boş olmalı ve 1-3 adım mesafe içinde olmalı, tekrar deneyin.");
+    } while (1);
+    
+}
+
+static double effectiveness(const Type *attacking, const Type *defending){
+    for(int i=0; i<=TYPE_COUNT; ++i){
+        if(strcmp(attaking->effects[i].defName, defending->name) == 0){
+            return attacking->effects[i].multiplier;
+        }
+        return 1;
+    }
+}
+
+static void nextPokemon(Player *p){
+    for(int offset=1; offset < TEAM_SIZE; ++offset){
+        int i=(p->currentIndex + offset - 1) % TEAM_SIZE;
+        if(p->Pokemons[i].currentHP > 0){
+            p->currentIndex = i + 1;
+            printf("%s, %s aktif pokemon olarak seçildi.\n", p->name, active(p)->name);
+            return;
         }
     }
-
 }
+
+static int applyDamage(const Player *attacker, const Player *defender, int selection, char event[100]){
+    const Pokemon *a = active(attacker);
+    Pokemon *d = &defender->Pokemons[defender->currentIndex - 1];
+    const Move *m = &a->moves[selection - 1];
+    int distance = calculateDistance(attacker->position, defender->position);
+    if(distance > m->range){
+        snprintf(event, sizeof(event), "%s, %s menzil dışında (%d adım).", a->name, m->name, distance);
+        return 0;
+    }
+    double offense = m->category == Physical ? a->attack : a->specialAttack;
+    double defense = m->category == Physical ? d->defense : d->specialDefense;
+    double stab = strcmp(m->type.name, a->types[0].name) == 0 || strcmp(m->type.name, a->types[1].name) == 0 ? 1.5 : 1.0;
+    double damage = m->power * offense / defense *effectiveness(&m->type, &d->types[0]) *effectiveness(&m->type, &d->types[1]) * stab;
+    int lost = damage >= d->currentHP ? d->currentHP : (int)damage;
+    d->currentHP -= lost;
+    snprintf(event, 96, "%.30s: %.30s (%d HP)%s", a->name, m->name, lost, d->currentHP == 0 ? ", rakip bayildi" : "");
+    if(d->currentHP > 0){
+        return 0;
+    }
+    printf("%s, %s bayildi.\n", defender->name, d->name);
+    nextPokemon(defender);
+    return 1;
+}
+
