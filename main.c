@@ -1,5 +1,9 @@
 #include <stdlib.h>
 
+/*
+    Bugün main dosyasımızı kuracağız birde konuyu izler .h dosyasını yazmaya başlarım. Ama ne zaman söz veremiyorum.
+*/
+
 int main(){
     Type Types[TYPE_COUNT];
     Move *Moves = NULL;
