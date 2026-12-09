@@ -1,4 +1,5 @@
 #include <stdlib.h>
+#include "pkmn.h"
 
 /*
     Bugün main dosyasımızı kuracağız birde konuyu izler .h dosyasını yazmaya başlarım. Ama ne zaman söz veremiyorum.
@@ -14,7 +15,7 @@ int main(){
     Player Player1;
     Player Player2;
 
-    success= initialize(Types, &Moves,&Pokemons,&moveCount,&pokemonCount,&Player1,&Player2);
+    success= initialize(Types, &Moves,&moveCount,&Pokemons,&pokemonCount,&Player1,&Player2);
     if (success)
     {
         success = game(&Player1, &Player2);

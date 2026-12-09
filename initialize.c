@@ -4,6 +4,7 @@
 #include <time.h>
 #include <limits.h>
 #include <stdint.h>
+#include "pkmn.h"
 
 /*
     Burada daha çok File dosyaları bulundurmayı düşünüyorum adı üstünde initialize
@@ -45,11 +46,11 @@ static int initializeTypes(Type types[], Type *none){
         t->effects[TYPE_COUNT].multiplier=1;
     }
     strcpy(none->name, "None");
-    for (int i = 0; i < TYPE_COUNT; ++i)
+    for (int i = 0; i <= TYPE_COUNT; ++i)
     {
-        strcpy(none->effects[j].atkName, "None");
-        strcpy(none->effects[j].defName, j == TYPE_COUNT ? "None" : types[j].name);
-        none->effects[j].multiplier=1;
+        strcpy(none->effects[i].atkName, "None");
+        strcpy(none->effects[i].defName, i == TYPE_COUNT ? "None" : types[i].name);
+        none->effects[i].multiplier=1;
     }
     fclose(file);
     return 1;
@@ -122,7 +123,7 @@ static int initializeMoves(const Type types[], Move **moves, int *count){
     for (int i = 0; i < *count; ++i)
     {
         Move *m = &(*moves)[i];
-        if(sscanf(line, "%39s %15s %15s %lf %c", m->name, name, category, &m->power, &extra) != 4 || !fgets(line, sizeof(line),file)){
+        if(!fgets(line, sizeof(line),file) || sscanf(line, "%39s %15s %15s %lf %c", m->name, name, category, &m->power, &extra) != 4 ){
             goto invalid;
         }
         const Type *type = findType(types, name);
@@ -180,7 +181,7 @@ static int assignMoves(Pokemon *p, const Move moves[], int count){
 /*
 Bu kısım beni biraz zorladı bende biraz yardım aldım ileri zamanlarda dönüp bazı kısımlarını kendim yazacağım
 */
-static int initializePokemons(const Type, types[], const Type *none, const Move moves[], int moveCount, Pokemon **pokemons, int *count){
+static int initializePokemons(const Type types[], const Type *none, const Move moves[], int moveCount, Pokemon **pokemons, int *count){
     FILE *file = openData("pokemon.txt");
     char line[256];
     char first[16];
@@ -232,7 +233,7 @@ int initialize(Type types[], Move **moves, int *moveCount, Pokemon **pokemons, i
     Type none;
     Player *players[] = {first, second};
     int chosen[2 * TEAM_SIZE];
-    srand((unasigned)time(NULL));
+    srand((unsigned)time(NULL));
     if (!initializeTypes(types, &none) || !initializeMoves(types, moves, moveCount) || !initializePokemons(types, &none, *moves, *moveCount, pokemons, pokemonCount)){
         return 0;
     }

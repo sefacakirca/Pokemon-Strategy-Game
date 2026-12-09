@@ -3,10 +3,12 @@
 #include <string.h>
 #include <limits.h>
 #include <stdint.h>
+#include "pkmn.h"
 
 /*
     Burada battle.c dosyası için gerekli olan struct ve enum tanımlamaları yapılmıştır.
     Biraz daha planlama yapacağım ilk kısımda şuan neyi nasıl kullanalım ona karar veriyorum.
+    Buradaki yorumlar tamamen benim şahsi yorumlarımdır. Eğer farklı bir yorumunuz varsa kendi reponuzu açıp oraya kendi fikirlerinizi yazabilirsiniz.
 */
 
 typedef enum{
@@ -17,10 +19,10 @@ typedef enum{
 typedef struct{
     Action action;
     int selection;
-    Position position; //position olarak ayrı bir struct ekle.
+    Position target; //position olarak ayrı bir struct ekle.
 }Choice;
 
-int CalculateDistance(Position a, Position b){
+int calculateDistance(Position a, Position b) {
     return abs(a.x - b.x) + abs(a.y - b.y);
 }
 
@@ -28,11 +30,11 @@ static const Pokemon *active(const Player *p){
     return &p->Pokemons[p->currentIndex - 1]; //Player isimli bir struct tanımla.
 }
 
-void printBoard(){
+void printBoard(const Player *first, const Player *second){
     const Player *players[] = {first, second};
     printf("  ");
     for (int i=0; i<BOARD_SIZE; ++i){
-        printf("%d ", i);
+        printf(" %d ", i);
     }
     putchar('\n');
     for(int i=0; i<BOARD_SIZE; ++i){
@@ -43,21 +45,24 @@ void printBoard(){
                 if(players[k]->position.x == j && players[k]->position.y == i){
                     c=('1' + k);
                 }
-                printf(" %c", c);
+                
             }
-            putchar('\n');
+            printf(" %c", c);
+            
         }
-        for(int i = 0; i<2; ++i){
+        putchar('\n');
+        
+    }
+    for(int i = 0; i<2; ++i){
             const Player *p = players[i];
             const Pokemon *pkmn = active(p);
-            printf("%s: %s HP: %d/%d (%d, %d)\n", p->name, pkmn->name, pkmn->currentHP, pkmn->maxHP, pkmn->position.x, pkmn->position.y);
+            printf("%s: %s HP: %d/%d (%d, %d)\n", p->name, pkmn->name, pkmn->currentHP, pkmn->maxHP, p->position.x, p->position.y);
         }
         printf("Mesafe: %d\n", calculateDistance(first->position, second->position));
-    }
 }
 
 static int readNumbers(const char *prompt, int count, int *a,int *b){
-    char line[100], extra[100];
+    char line[100], extra;
     for(;;) // Bunu yeni öğrendim while(1) ile aynı mesele ama yeni öğrendim diye bunu kullanacağım.
     {
         printf("%s", prompt);
@@ -137,7 +142,7 @@ static int chooseDetails(const Player *p, const Player *p2, Choice *choice){
             return 0;
         }
         int length = calculateDistance(p->position, choice->target);
-        if(length >= 1 && length <= 3 && calculateDistance(other->position, choice->target) != 0){
+        if(length >= 1 && length <= 3 && calculateDistance(p2->position, choice->target) != 0){
             return 1;
         }
         puts("Hedef boş olmalı ve 1-3 adım mesafe içinde olmalı, tekrar deneyin.");
@@ -147,11 +152,12 @@ static int chooseDetails(const Player *p, const Player *p2, Choice *choice){
 
 static double effectiveness(const Type *attacking, const Type *defending){
     for(int i=0; i<=TYPE_COUNT; ++i){
-        if(strcmp(attaking->effects[i].defName, defending->name) == 0){
+        if(strcmp(attacking->effects[i].defName, defending->name) == 0){
             return attacking->effects[i].multiplier;
         }
-        return 1;
+        
     }
+    return 1.0;
 }
 
 static void nextPokemon(Player *p){
@@ -163,19 +169,20 @@ static void nextPokemon(Player *p){
             return;
         }
     }
+    p->currentIndex = 0;
 }
 
-static int applyDamage(const Player *attacker, const Player *defender, int selection, char event[100]){
+static int applyDamage(const Player *attacker, Player *defender, int selection, char *event, size_t eventSize){
     const Pokemon *a = active(attacker);
     Pokemon *d = &defender->Pokemons[defender->currentIndex - 1];
     const Move *m = &a->moves[selection - 1];
     int distance = calculateDistance(attacker->position, defender->position);
     if(distance > m->range){
-        snprintf(event, sizeof(event), "%s, %s menzil dışında (%d adım).", a->name, m->name, distance);
+        snprintf(event, eventSize, "%s, %s menzil dışında (%d adım).", a->name, m->name, distance);
         return 0;
     }
-    double offense = m->category == Physical ? a->attack : a->specialAttack;
-    double defense = m->category == Physical ? d->defense : d->specialDefense;
+    double offense = m->category == Physical ? a->attack : a->spAtk;
+    double defense = m->category == Physical ? d->defense : d->spDef;
     double stab = strcmp(m->type.name, a->types[0].name) == 0 || strcmp(m->type.name, a->types[1].name) == 0 ? 1.5 : 1.0;
     double damage = m->power * offense / defense *effectiveness(&m->type, &d->types[0]) *effectiveness(&m->type, &d->types[1]) * stab;
     int lost = damage >= d->currentHP ? d->currentHP : (int)damage;
@@ -221,16 +228,17 @@ static int battleRound(Player *players[2], int number, RoundLog *log){
         }
     }
 
-    int faster = active(players[1]->speed > active(players[0])->speed ? 1 : 0);
+    int faster = active(players[1])->speed > active(players[0])->speed ? 1 : 0;
     int order[] = {faster, 1 - faster};
     for (int i = 0; i<2; ++i){
         int o = order[i];
         if(choices[o].action != Walk){continue;}
         Position target = choices[o].target;
-        if(calculateDistance(target, players[o]->position) ==0){
+        if(calculateDistance(target, players[1-o]->position) ==0){
             snprintf(events[o], sizeof(events[o]), "%s: hedef doldu, yürüme iptal edildi.", players[o]->name); 
         }
         else{
+            players[o]->position=target;
             snprintf(events[o], sizeof(events[o]), "%s: %s (%d,%d) konumuna yürüyor.", players[o]->name, active(players[o])->name, target.x, target.y   );
         }
     }
@@ -239,14 +247,14 @@ static int battleRound(Player *players[2], int number, RoundLog *log){
         if(choices[k].action != Attack){
             continue;    
         }
-        if(fainted[i]){
+        if(fainted[k]){
             snprintf(events[k], sizeof(events[k]), "%s: %s bayılma nedeniyle saldırmıyor.", players[k]->name, active(players[k])->name);
         }
         else{
-            fainted[1-k] = applyDamage(players[k], players[1-k], choices[k].selection, events[k]);
+            fainted[1-k] = applyDamage(players[k], players[1-k], choices[k].selection, events[k], sizeof(events[k]));
         }    
     }
-    log->round = number;
+    log->roundNumber = number;
     snprintf(log->summary, sizeof(log->summary), "%s\n%s", events[0], events[1]);
     puts(log->summary);
     return 1;
@@ -255,12 +263,11 @@ static int battleRound(Player *players[2], int number, RoundLog *log){
 int game(Player *first, Player *second){
     Player *players[2] = {first, second};
     RoundLog *history = NULL;
-    int rounds = 0,
-    int ok = 1;
+    int rounds = 0, ok = 1;
     while(first -> currentIndex && second->currentIndex){
        RoundLog *grown = NULL;
-       if(round < INT_MAX && rounds + 1 <= SIZE_MAX / sizeof(*history)){
-            grown = realloc(history, (rounds + 1) * sizeof(*history));
+       if(rounds < INT_MAX && (size_t)rounds + 1 <= SIZE_MAX / sizeof(*history)){
+            grown = realloc(history, ((size_t)rounds + 1) * sizeof(*history));
        }
        if(!grown){
             fprintf(stderr, "Hata: hafıza yetersiz.\n");
