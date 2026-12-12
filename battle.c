@@ -32,7 +32,7 @@ static const Pokemon *active(const Player *p){
 
 void printBoard(const Player *first, const Player *second){
     const Player *players[] = {first, second};
-    printf("  ");
+    printf(" ");
     for (int i=0; i<BOARD_SIZE; ++i){
         printf(" %d ", i);
     }
@@ -178,7 +178,7 @@ static int applyDamage(const Player *attacker, Player *defender, int selection, 
     const Move *m = &a->moves[selection - 1];
     int distance = calculateDistance(attacker->position, defender->position);
     if(distance > m->range){
-        snprintf(event, eventSize, "%s, %s menzil dışında (%d adım).", a->name, m->name, distance);
+        snprintf(event, eventSize, "%s, menzil dışında! (mesafe %d, menzil %d)", m->name, distance, m->range);
         return 0;
     }
     double offense = m->category == Physical ? a->attack : a->spAtk;
@@ -187,7 +187,7 @@ static int applyDamage(const Player *attacker, Player *defender, int selection, 
     double damage = m->power * offense / defense *effectiveness(&m->type, &d->types[0]) *effectiveness(&m->type, &d->types[1]) * stab;
     int lost = damage >= d->currentHP ? d->currentHP : (int)damage;
     d->currentHP -= lost;
-    snprintf(event, 96, "%.30s: %.30s (%d HP)%s", a->name, m->name, lost, d->currentHP == 0 ? ", rakip bayildi" : "");
+    snprintf(event, eventSize, "%.30s: %.30s (%d HP)%s", a->name, m->name, lost, d->currentHP == 0 ? ", rakip bayildi" : "");
     if(d->currentHP > 0){
         return 0;
     }
@@ -248,7 +248,7 @@ static int battleRound(Player *players[2], int number, RoundLog *log){
             continue;    
         }
         if(fainted[k]){
-            snprintf(events[k], sizeof(events[k]), "%s: %s bayılma nedeniyle saldırmıyor.", players[k]->name, active(players[k])->name);
+            snprintf(events[k], sizeof(events[k]), "%s: Pokemonu bayıldığı için saldırmadı.", players[k]->name);
         }
         else{
             fainted[1-k] = applyDamage(players[k], players[1-k], choices[k].selection, events[k], sizeof(events[k]));
