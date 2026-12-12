@@ -34,7 +34,7 @@ void printBoard(const Player *first, const Player *second){
     const Player *players[] = {first, second};
     printf(" ");
     for (int i=0; i<BOARD_SIZE; ++i){
-        printf(" %d ", i);
+        printf(" %d", i);
     }
     putchar('\n');
     for(int i=0; i<BOARD_SIZE; ++i){

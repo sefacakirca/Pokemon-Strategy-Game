@@ -11,17 +11,15 @@ int main(){
     Pokemon *Pokemons = NULL;
     int moveCount;
     int pokemonCount;
-    int success;
     Player Player1;
     Player Player2;
 
-    success= initialize(Types, &Moves,&moveCount,&Pokemons,&pokemonCount,&Player1,&Player2);
-    if (success)
+    if (initialize(Types, &Moves,&moveCount,&Pokemons,&pokemonCount,&Player1,&Player2))
     {
-        success = game(&Player1, &Player2);
+        game(&Player1, &Player2);
     }
     freeMemory(Moves,Pokemons);
-    return success ? EXIT_SUCCESS : EXIT_FAILURE;
+    return 0;
 }
 
 void freeMemory(Move *moves, Pokemon *pokemons){
